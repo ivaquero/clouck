@@ -28,7 +28,7 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.5.*"
+          version: "6.9.*"
           cache: true
 
       - name: Configure and Build
@@ -113,7 +113,7 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.5.*"
+          version: "6.9.*"
           cache: true
 
       - name: Configure and Build
@@ -152,7 +152,7 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.5.*"
+          version: "6.9.*"
           cache: true
 
       - name: Configure CMake
@@ -235,7 +235,7 @@ jobs:
   create-release:
     needs: [ build-macos, build-windows, build-linux, generate-changelog ]
     runs-on: ubuntu-latest
-    if: always()
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
       pull-requests: read
@@ -252,6 +252,7 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           name: Clouck ${{ needs.generate-changelog.outputs.version }}
           body: |
             Cross-platform clock widget application
