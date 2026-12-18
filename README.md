@@ -47,7 +47,7 @@ When on macOS / Linux, the clock on the menu bar is too small to be noticeable, 
 # Skip this line if Scoop is already installed
 irm get.scoop.sh | iex
 
-scoop bucket add extras-cn https://github.com/Scoopforge/Extras-Plus
+scoop bucket add extras-plus https://github.com/Scoopforge/Extras-Plus
 scoop install clouck
 ```
 
