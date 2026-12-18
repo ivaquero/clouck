@@ -34,12 +34,13 @@
 #### 快速构建（推荐）：
 
 ```bash
-# 一键构建
+# 一键构建（CMake，输出到 build/<平台>/ 目录）
 ./build.sh
 
 # 运行应用
-./build/Clouck.app/Contents/MacOS/Clouck  # macOS
-./build/Clouck                           # Linux
+./build/macos/Clouck.app/Contents/MacOS/Clouck  # macOS
+./build/linux/Clouck                            # Linux
+./build/windows/Clouck.exe                      # Windows
 ```
 
 #### 手动构建：
@@ -48,40 +49,25 @@
 # 清理旧的构建文件
 ./clean.sh
 
-# 生成Makefile
-qmake Clouck.pro
-
-# 编译
-make
-
-# 运行
-./build/Clouck.app/Contents/MacOS/Clouck  # macOS
-./build/Clouck                             # Linux
-```
-
-#### 使用CMake构建：
-
-```bash
-mkdir build && cd build
-cmake ..
-make
-./Clouck
+# 配置 + 编译
+cmake -B build/<平台> -S . -DCMAKE_BUILD_TYPE=Release
+cmake --build build/<平台> --config Release
 ```
 
 ### 项目结构
 
 ```text
-qClouck/
-├── build/                    # 构建输出目录
-│   ├── Clouck.app/           # macOS应用包
-│   ├── *.o                   # 目标文件
-│   ├── moc_*.cpp            # Qt元对象编译器输出
-│   └── Makefile             # 构建文件
-├── src/                     # 源代码（建议）
+clouck/
+├── src/                     # 源代码目录
+│   ├── CMakeLists.txt       # 目标定义
+│   └── *.cpp / *.h / *.mm
+├── build/                   # 构建输出（build/windows、build/macos、build/linux）
+├── doc/                     # 文档图片
+├── config.xml               # XML配置文件
+├── Info.plist.in            # macOS应用包Info.plist模板
 ├── build.sh                 # 一键构建脚本
 ├── clean.sh                 # 清理脚本
-├── Clouck.pro                # qmake项目文件
-├── CMakeLists.txt           # CMake项目文件
+├── CMakeLists.txt           # 顶层CMake文件
 └── README.md
 ```
 
@@ -104,20 +90,8 @@ qClouck/
 
 ### 自定义构建配置
 
-可以在`Clouck.pro`中修改以下配置：
+构建统一使用 CMake，可在 `CMakeLists.txt` / `src/CMakeLists.txt` 中修改：
 
-- `DESTDIR`：可执行文件输出目录
-- `OBJECTS_DIR`：目标文件输出目录
-- `MOC_DIR`：元对象编译器输出目录
-
-## 更新日志
-
-### v1.0.0 (2026-04-18)
-
-- ✨ 初始版本发布
-- ✨ 基础时钟功能
-- ✨ 拖拽移动支持
-- ✨ 右键菜单功能
-- ✨ 样式自定义
-- ✨ 设置持久化
-- ✨ 构建输出目录管理
+- `project(Clouck VERSION ...)`：应用版本号（同步到 macOS Info.plist）
+- `CMAKE_BUILD_TYPE`：构建类型（Release/Debug）
+- 输出目录：由 `build.sh` 按平台写入 `build/<平台>/`

@@ -1,18 +1,7 @@
 #!/bin/bash
-# Clean build files script
+# Remove all CMake build directories.
+set -e
+cd "$(dirname "$0")"
 
-echo "Cleaning build files..."
-
-# Delete files in build directory
-if [ -d "build" ]; then
-    rm -rf build/*
-    echo "Build directory cleaned"
-fi
-
-# Delete .app bundle
-if [ -d "Clouck.app" ]; then
-    rm -rf Clouck.app
-    echo "Clouck.app deleted"
-fi
-
+rm -rf build Clouck.app
 echo "Cleanup complete!"

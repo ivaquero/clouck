@@ -46,12 +46,13 @@ When on macOS / Linux, the clock on the menu bar is too small to be noticeable, 
 #### Quick Build (Recommended)
 
 ```bash
-# One-click build
+# One-click build (CMake, output goes to build/<platform>/)
 ./build.sh
 
 # Run application
-./build/Clouck.app/Contents/MacOS/Clouck  # macOS
-./build/Clouck                           # Linux
+./build/macos/Clouck.app/Contents/MacOS/Clouck  # macOS
+./build/linux/Clouck                            # Linux
+./build/windows/Clouck.exe                      # Windows
 ```
 
 #### Manual Build
@@ -60,24 +61,9 @@ When on macOS / Linux, the clock on the menu bar is too small to be noticeable, 
 # Clean build files
 ./clean.sh
 
-# Generate Makefile
-qmake Clouck.pro
-
-# Build
-make
-
-# Run
-./build/Clouck.app/Contents/MacOS/Clouck  # macOS
-./build/Clouck                             # Linux
-```
-
-#### Using CMake
-
-```bash
-mkdir build && cd build
-cmake ..
-make
-./Clouck
+# Configure + build
+cmake -B build/<platform> -S . -DCMAKE_BUILD_TYPE=Release
+cmake --build build/<platform> --config Release
 ```
 
 ## 🚀 GitHub Actions
@@ -87,7 +73,6 @@ This project uses GitHub Actions for automated building and releasing:
 ### CI/CD Workflows
 
 - **CI Build**: Validates builds on all platforms for every push/PR
-- **Build Qt**: Comprehensive builds using both qmake and CMake
 - **Release**: Creates distributable packages for tagged releases
 
 ### Download Pre-built Binaries
@@ -131,25 +116,25 @@ The configuration file is automatically created when you first run the applicati
 ### Project Structure
 
 ```text
-qClouck/
-├── build/                    # Build output directory
-│   ├── Clouck.app/           # macOS application bundle
-│   ├── *.o                   # Object files
-│   ├── moc_*.cpp            # Qt meta-object compiler output
-│   └── Makefile             # Build file
+clouck/
+├── src/                     # Source code
+│   ├── CMakeLists.txt       # Target definition
+│   └── *.cpp / *.h / *.mm
+├── build/                   # Build output (build/windows, build/macos, build/linux)
+├── doc/                     # Documentation assets
 ├── config.xml               # XML configuration file
+├── Info.plist.in            # macOS bundle Info.plist template
 ├── build.sh                 # One-click build script
 ├── clean.sh                 # Clean script
-├── Clouck.pro                # qmake project file
-├── CMakeLists.txt           # CMake project file
+├── CMakeLists.txt           # Top-level CMake file
 └── README.md
 ```
 
 ### Build Output Management
 
-- All compilation files (.o, moc_*.cpp, Makefile, etc.) are output to `build/` directory
-- Executable files are located at `build/Clouck.app/Contents/MacOS/Clouck` (macOS) or `build/Clouck` (Linux)
-- Use `./clean.sh` to quickly clean all build files
+- All compilation output goes to the platform-specific `build/<platform>/` directory
+- `compile_commands.json` is generated there for clangd / IntelliSense
+- Use `./clean.sh` to remove all build directories
 - Use `./build.sh` for complete one-click build
 
 ### Next Steps

@@ -1,30 +1,24 @@
 #!/bin/bash
-# Build script
+# Build Clouck with CMake into a platform-specific build directory.
+set -e
+cd "$(dirname "$0")"
 
-echo "Starting Clouck build..."
+case "$(uname -s)" in
+    Darwin) OS=macos ;;
+    Linux)  OS=linux ;;
+    MINGW*|MSYS*|CYGWIN*) OS=windows ;;
+    *) echo "Unsupported OS: $(uname -s)" >&2; exit 1 ;;
+esac
 
-# Create build directory if it doesn't exist
-mkdir -p build
+BUILD_DIR="build/${OS}"
 
-# Clean old build files
-echo "Cleaning old build files..."
-rm -rf build/*
+cmake -B "$BUILD_DIR" -S . -DCMAKE_BUILD_TYPE=Release
+cmake --build "$BUILD_DIR" --config Release
 
-# Generate Makefile using qmake
-echo "Generating Makefile..."
-qmake Clouck.pro
-
-# Build project
-echo "Starting compilation..."
-make
-
-# Check build result
-if [ -f "build/Clouck.app/Contents/MacOS/Clouck" ] || [ -f "build/Clouck" ]; then
-    echo "Build successful!"
-    echo "Executable location:"
-    [ -f "build/Clouck.app/Contents/MacOS/Clouck" ] && echo "  - build/Clouck.app/Contents/MacOS/Clouck (macOS)"
-    [ -f "build/Clouck" ] && echo "  - build/Clouck (Linux)"
-else
-    echo "Build failed!"
-    exit 1
-fi
+echo ""
+echo "Build successful! Executable:"
+case "$OS" in
+    macos)   echo "  ${BUILD_DIR}/Clouck.app/Contents/MacOS/Clouck" ;;
+    windows) echo "  ${BUILD_DIR}/Release/Clouck.exe (or ${BUILD_DIR}/Clouck.exe for single-config generators)" ;;
+    linux)   echo "  ${BUILD_DIR}/Clouck" ;;
+esac

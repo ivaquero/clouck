@@ -36,59 +36,16 @@ jobs:
           cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
           cmake --build build --config Release
 
-      - name: Create macOS App Bundle
+      - name: Locate App Bundle
         run: |
-          # Check what was actually built
-          echo "Contents of build directory:"
-          ls -la build/
-
-          # Look for the .app bundle or executable
+          # CMake with Ninja/single-config outputs the bundle directly under build/
           if [ -d "build/Clouck.app" ]; then
-            echo "Found .app bundle"
             cp -r build/Clouck.app ./
-          elif [ -f "build/Clouck" ]; then
-            echo "Found standalone executable"
-            # Create app bundle
-            mkdir -p Clouck.app/Contents/MacOS
-            mkdir -p Clouck.app/Contents/Resources
-            cp build/Clouck Clouck.app/Contents/MacOS/
           else
-            echo "Looking for executable in build directory..."
-            find build/ -name "Clouck*" -type f
-            # Try to find and copy the first executable
-            EXECUTABLE=$(find build/ -name "Clouck*" -type f | head -1)
-            if [ -n "$EXECUTABLE" ]; then
-              echo "Found executable: $EXECUTABLE"
-              mkdir -p Clouck.app/Contents/MacOS
-              mkdir -p Clouck.app/Contents/Resources
-              cp "$EXECUTABLE" Clouck.app/Contents/MacOS/
-            else
-              echo "ERROR: No Clouck executable found!"
-              exit 1
-            fi
+            echo "ERROR: build/Clouck.app not found!"
+            ls -la build/
+            exit 1
           fi
-
-          # Create Info.plist
-          cat > Clouck.app/Contents/Info.plist << EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-              <key>CFBundleExecutable</key>
-              <string>Clouck</string>
-              <key>CFBundleIdentifier</key>
-              <string>com.clouck.app</string>
-              <key>CFBundleName</key>
-              <string>Clouck</string>
-              <key>CFBundleVersion</key>
-              <string>1.0.0</string>
-              <key>CFBundlePackageType</key>
-              <string>APPL</string>
-              <key>LSUIElement</key>
-              <true/>
-          </dict>
-          </plist>
-          EOF
 
       - name: Deploy Qt Dependencies
         run: |
