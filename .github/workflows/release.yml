@@ -19,11 +19,18 @@ permissions:
   contents: write
   pull-requests: read
 
+# Only one build per ref at a time; superseded branch pushes are cancelled so
+# they don't compete with CI for the limited arm64 macOS runner capacity.
+# Tag/dispatch refs have their own group, so a release is never cancelled by
+# a push to main.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-macos:
-    # macos-latest is arm64-only and frequently cannot be acquired within the
-    # job timeout under GitHub capacity pressure; use the Intel runner instead.
-    runs-on: macos-15-intel
+    # arm64 (Apple Silicon) runner so the released dmg is a native arm64 build.
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
 

@@ -20,15 +20,20 @@ on:
       - "src/CMakeLists.txt"
       - ".github/workflows/ci.yml"
 
+# Cancel superseded runs on the same ref so rapid pushes don't queue several
+# arm64 macOS jobs at once (arm64 runners have limited capacity).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is arm64-only and frequently cannot be acquired within
-        # the job timeout under GitHub capacity pressure (see docs on arm64
-        # macOS runner limits). Intel runners have more available capacity.
-        os: [windows-latest, macos-15-intel]
+        # macos-latest is the arm64 (Apple Silicon) runner. We intentionally
+        # keep arm64 so the produced binaries match the released dmg.
+        os: [windows-latest, macos-latest]
 
     runs-on: ${{ matrix.os }}
 
