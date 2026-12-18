@@ -25,7 +25,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # macos-latest is arm64-only and frequently cannot be acquired within
+        # the job timeout under GitHub capacity pressure (see docs on arm64
+        # macOS runner limits). Intel runners have more available capacity.
+        os: [windows-latest, macos-15-intel]
 
     runs-on: ${{ matrix.os }}
 
@@ -55,3 +58,6 @@ jobs:
           path: |
             build/Clouck*
             build/src/Clouck*
+            build/src/Release/Clouck.exe
+            build/src/Debug/Clouck.exe
+          if-no-files-found: warn

@@ -1,7 +1,7 @@
 # Clouck 浮动时钟
 
-![CI Build](https://github.com/ivaquero/clouck/workflows/CI%20Build/badge.svg)
-![Release](https://github.com/ivaquero/clouck/workflows/Build%20and%20Release%20Clouck/badge.svg)
+![CI Build](https://github.com/HHSTU-IST/clouck/actions/workflows/ci.yml/badge.svg)
+![Release](https://github.com/HHSTU-IST/clouck/actions/workflows/release.yml/badge.svg)
 ![code size](https://img.shields.io/github/languages/code-size/ivaquero/clouck.svg)
 ![repo size](https://img.shields.io/github/repo-size/ivaquero/clouck.svg)
 

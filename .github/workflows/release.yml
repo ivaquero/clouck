@@ -21,7 +21,9 @@ permissions:
 
 jobs:
   build-macos:
-    runs-on: macos-latest
+    # macos-latest is arm64-only and frequently cannot be acquired within the
+    # job timeout under GitHub capacity pressure; use the Intel runner instead.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
 
