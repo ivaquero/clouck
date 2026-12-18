@@ -40,7 +40,6 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: "6.9.*"
-          modules: "qt5compat"
           cache: true
 
       - name: Configure CMake

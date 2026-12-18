@@ -14,82 +14,10 @@ void WindowHelper::setupAlwaysOnTopForFullscreen(QWidget *widget)
         return;
 
 #ifdef Q_OS_MAC
-    setupMacOS(widget);
-#elif defined(Q_OS_WIN)
-    setupWindows(widget);
-#elif defined(Q_OS_LINUX)
-    setupLinux(widget);
-#endif
-}
-
-void WindowHelper::setWindowAlwaysOnTop(QWidget *widget, bool alwaysOnTop)
-{
-    if (!widget)
-        return;
-
-    Qt::WindowFlags flags = widget->windowFlags();
-    if (alwaysOnTop)
-    {
-        flags |= Qt::WindowStaysOnTopHint;
-    }
-    else
-    {
-        flags &= ~Qt::WindowStaysOnTopHint;
-    }
-    widget->setWindowFlags(flags);
-    widget->show(); // Required to apply new flags
-}
-
-void WindowHelper::setWindowClickThrough(QWidget *widget, bool clickThrough)
-{
-    if (!widget)
-        return;
-
-#ifdef Q_OS_MAC
-    // macOS: Make window ignore mouse events
-    widget->setAttribute(Qt::WA_TransparentForMouseEvents, clickThrough);
-#elif defined(Q_OS_WIN)
-    // Windows: Will be implemented in Windows helper
-    widget->setAttribute(Qt::WA_TransparentForMouseEvents, clickThrough);
-#elif defined(Q_OS_LINUX)
-    // Linux: Will be implemented in Linux helper
-    widget->setAttribute(Qt::WA_TransparentForMouseEvents, clickThrough);
-#endif
-}
-
-void WindowHelper::setWindowTransparent(QWidget *widget, bool transparent)
-{
-    if (!widget)
-        return;
-
-    if (transparent)
-    {
-        widget->setAttribute(Qt::WA_TranslucentBackground);
-        widget->setWindowFlags(widget->windowFlags() | Qt::FramelessWindowHint);
-    }
-    else
-    {
-        widget->setAttribute(Qt::WA_TranslucentBackground, false);
-    }
-}
-
-#ifdef Q_OS_MAC
-void WindowHelper::setupMacOS(QWidget *widget)
-{
     MacOSWindowHelper::setupAlwaysOnTopForFullscreen(widget);
-}
-#endif
-
-#ifdef Q_OS_WIN
-void WindowHelper::setupWindows(QWidget *widget)
-{
+#elif defined(Q_OS_WIN)
     WindowHelperWindows::setupAlwaysOnTopForFullscreen(widget);
-}
-#endif
-
-#ifdef Q_OS_LINUX
-void WindowHelper::setupLinux(QWidget *widget)
-{
+#elif defined(Q_OS_LINUX)
     WindowHelperLinux::setupAlwaysOnTopForFullscreen(widget);
-}
 #endif
+}

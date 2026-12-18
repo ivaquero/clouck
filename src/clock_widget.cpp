@@ -1,51 +1,54 @@
 #include "clock_widget.h"
 #include "config_manager.h"
 #include "window_helper.h"
-#include <QVBoxLayout>
-#include <QTime>
-#include <QDateTime>
-#include <QTimeZone>
-#include <QColorDialog>
-#include <QFontDialog>
-#include <QInputDialog>
-#include <QMessageBox>
+
+#include <QAction>
 #include <QApplication>
+#include <QColorDialog>
+#include <QContextMenuEvent>
+#include <QDebug>
+#include <QDateTime>
+#include <QInputDialog>
+#include <QLabel>
+#include <QMenu>
+#include <QMessageBox>
+#include <QMouseEvent>
 #include <QScreen>
+#include <QShowEvent>
+#include <QTimeZone>
+#include <QTimer>
+#include <QVBoxLayout>
 
 ClockWidget::ClockWidget(QWidget *parent)
-    : QWidget(parent), m_dragging(false), m_resizing(false), m_resizeBorder(5)
+    : QWidget(parent), m_configManager(new ConfigManager(this))
 {
     setupUI();
     createMenu();
-    loadSettings();
+    m_configManager->loadSettings();
+    applySettings();
 
-    // Set window properties for cross-platform always-on-top
     Qt::WindowFlags flags = Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool;
-
 #ifdef Q_OS_MAC
-    // On macOS, we need additional flags for proper always-on-top behavior in fullscreen
     flags |= Qt::WindowDoesNotAcceptFocus;
     setAttribute(Qt::WA_ShowWithoutActivating);
 #endif
-
     setWindowFlags(flags);
     setAttribute(Qt::WA_TranslucentBackground);
-    setMouseTracking(true); // Enable mouse tracking for resize cursor
+    setMouseTracking(true);
 
-    // Set up platform-specific window properties after window creation
-    WindowHelper::setupAlwaysOnTopForFullscreen(this);
-
-    // Start timer
     m_timer = new QTimer(this);
     connect(m_timer, &QTimer::timeout, this, &ClockWidget::updateTime);
     m_timer->start(1000);
-
     updateTime();
 }
 
-ClockWidget::~ClockWidget()
+void ClockWidget::showEvent(QShowEvent *event)
 {
-    // Settings are now saved immediately after changes, no need to save here
+    QWidget::showEvent(event);
+    // The native handle only exists once shown; platform flags set any earlier
+    // are silently dropped when Qt recreates the window on setWindowFlags().
+    if (m_alwaysOnTop)
+        WindowHelper::setupAlwaysOnTopForFullscreen(this);
 }
 
 void ClockWidget::setupUI()
@@ -53,66 +56,52 @@ void ClockWidget::setupUI()
     m_timeLabel = new QLabel(this);
     m_timeLabel->setAlignment(Qt::AlignCenter);
 
-    QVBoxLayout *layout = new QVBoxLayout(this);
+    auto *layout = new QVBoxLayout(this);
     layout->addWidget(m_timeLabel);
     layout->setContentsMargins(10, 10, 10, 10);
+    setMinimumSize(100, 50);
 }
 
 void ClockWidget::createMenu()
 {
     m_contextMenu = new QMenu(this);
 
-    QAction *alwaysOnTopAction = new QAction("Always on Top", this);
-    alwaysOnTopAction->setCheckable(true);
-    alwaysOnTopAction->setChecked(true);
-    connect(alwaysOnTopAction, &QAction::triggered, this, &ClockWidget::toggleAlwaysOnTop);
-
-    QAction *fontColorAction = new QAction("Set Font Color", this);
-    connect(fontColorAction, &QAction::triggered, this, &ClockWidget::changeFontColor);
-
-    QAction *bgColorAction = new QAction("Set Background Color", this);
-    connect(bgColorAction, &QAction::triggered, this, &ClockWidget::changeBackgroundColor);
-
-    QAction *fontSizeAction = new QAction("Set Font Size", this);
-    connect(fontSizeAction, &QAction::triggered, this, &ClockWidget::changeFontSize);
-
-    QAction *timeZoneAction = new QAction("Select Time Zone", this);
-    connect(timeZoneAction, &QAction::triggered, this, &ClockWidget::changeTimeZone);
-
-    QAction *resetAction = new QAction("Reset Settings", this);
-    connect(resetAction, &QAction::triggered, this, &ClockWidget::resetSettings);
-
-    QAction *quitAction = new QAction("Quit", this);
-    connect(quitAction, &QAction::triggered, this, &ClockWidget::quitApplication);
-
-    m_contextMenu->addAction(alwaysOnTopAction);
+    m_alwaysOnTopAction = m_contextMenu->addAction(QStringLiteral("Always on Top"));
+    m_alwaysOnTopAction->setCheckable(true);
+    connect(m_alwaysOnTopAction, &QAction::triggered, this, &ClockWidget::toggleAlwaysOnTop);
     m_contextMenu->addSeparator();
-    m_contextMenu->addAction(fontColorAction);
-    m_contextMenu->addAction(bgColorAction);
-    m_contextMenu->addAction(fontSizeAction);
-    m_contextMenu->addAction(timeZoneAction);
+
+    connect(m_contextMenu->addAction(QStringLiteral("Set Font Color")), &QAction::triggered,
+            this, &ClockWidget::changeFontColor);
+    connect(m_contextMenu->addAction(QStringLiteral("Set Background Color")), &QAction::triggered,
+            this, &ClockWidget::changeBackgroundColor);
+    connect(m_contextMenu->addAction(QStringLiteral("Set Font Size")), &QAction::triggered,
+            this, &ClockWidget::changeFontSize);
+    connect(m_contextMenu->addAction(QStringLiteral("Select Time Zone")), &QAction::triggered,
+            this, &ClockWidget::changeTimeZone);
     m_contextMenu->addSeparator();
-    m_contextMenu->addAction(resetAction);
-    m_contextMenu->addAction(quitAction);
+
+    connect(m_contextMenu->addAction(QStringLiteral("Reset Settings")), &QAction::triggered,
+            this, &ClockWidget::resetSettings);
+    connect(m_contextMenu->addAction(QStringLiteral("Quit")), &QAction::triggered,
+            this, &ClockWidget::quitApplication);
 }
 
 void ClockWidget::mousePressEvent(QMouseEvent *event)
 {
-    if (event->button() == Qt::LeftButton)
+    if (event->button() != Qt::LeftButton)
+        return;
+
+    if (isInResizeArea(event->pos()))
     {
-        if (isInResizeArea(event->pos()))
-        {
-            m_resizing = true;
-            m_resizeStartPos = event->globalPosition().toPoint();
-            m_resizeStartSize = size();
-            event->accept();
-        }
-        else
-        {
-            m_dragging = true;
-            m_dragPosition = event->globalPosition().toPoint() - frameGeometry().topLeft();
-            event->accept();
-        }
+        m_resizing = true;
+        m_resizeStartPos = event->globalPosition().toPoint();
+        m_resizeStartSize = size();
+    }
+    else
+    {
+        m_dragging = true;
+        m_dragPosition = event->globalPosition().toPoint() - frameGeometry().topLeft();
     }
 }
 
@@ -120,62 +109,25 @@ void ClockWidget::mouseMoveEvent(QMouseEvent *event)
 {
     if (m_resizing && (event->buttons() & Qt::LeftButton))
     {
-        QPoint delta = event->globalPosition().toPoint() - m_resizeStartPos;
-        QSize newSize = m_resizeStartSize + QSize(delta.x(), delta.y());
-
-        // Minimum size constraints
-        newSize = newSize.expandedTo(QSize(100, 50));
-
-        resize(newSize);
-        event->accept();
+        const QPoint delta = event->globalPosition().toPoint() - m_resizeStartPos;
+        resize(m_resizeStartSize + QSize(delta.x(), delta.y()));
+        return;
     }
-    else if (m_dragging && (event->buttons() & Qt::LeftButton))
+    if (m_dragging && (event->buttons() & Qt::LeftButton))
     {
         move(event->globalPosition().toPoint() - m_dragPosition);
-        event->accept();
+        return;
     }
-    else
-    {
-        // Update cursor shape when hovering over resize area
-        if (isInResizeArea(event->pos()))
-        {
-            setCursor(Qt::SizeFDiagCursor);
-        }
-        else
-        {
-            setCursor(Qt::ArrowCursor);
-        }
-    }
+    setCursor(isInResizeArea(event->pos()) ? Qt::SizeFDiagCursor : Qt::ArrowCursor);
 }
 
 void ClockWidget::mouseReleaseEvent(QMouseEvent *event)
 {
-    if (event->button() == Qt::LeftButton)
-    {
-        if (m_resizing)
-        {
-            m_resizing = false;
-            // Save the new size and position to config
-            if (m_configManager)
-            {
-                m_configManager->setWindowPosition(pos());
-                m_configManager->setWindowSize(size());
-                m_configManager->saveSettings();
-            }
-            event->accept();
-        }
-        else if (m_dragging)
-        {
-            m_dragging = false;
-            // Save the new position to config
-            if (m_configManager)
-            {
-                m_configManager->setWindowPosition(pos());
-                m_configManager->saveSettings();
-            }
-            event->accept();
-        }
-    }
+    if (event->button() != Qt::LeftButton || (!m_resizing && !m_dragging))
+        return;
+    m_resizing = false;
+    m_dragging = false;
+    saveSettings();
 }
 
 void ClockWidget::contextMenuEvent(QContextMenuEvent *event)
@@ -185,109 +137,90 @@ void ClockWidget::contextMenuEvent(QContextMenuEvent *event)
 
 void ClockWidget::updateTime()
 {
-    QDateTime dt = QDateTime::currentDateTime();
+    QDateTime now = QDateTime::currentDateTime();
     if (!m_timeZoneId.isEmpty())
     {
-        QTimeZone tz(m_timeZoneId.toUtf8());
-        if (tz.isValid())
-            dt = dt.toTimeZone(tz);
+        const QTimeZone zone(m_timeZoneId.toUtf8());
+        if (zone.isValid())
+            now = now.toTimeZone(zone);
     }
-    m_timeLabel->setText(dt.time().toString("HH:mm:ss"));
+    m_timeLabel->setText(now.time().toString(QStringLiteral("HH:mm:ss")));
 }
 
 void ClockWidget::toggleAlwaysOnTop()
 {
     m_alwaysOnTop = !m_alwaysOnTop;
-
-    Qt::WindowFlags flags = windowFlags();
-    if (m_alwaysOnTop)
-    {
-        flags |= Qt::WindowStaysOnTopHint;
-    }
-    else
-    {
-        flags &= ~Qt::WindowStaysOnTopHint;
-    }
+    auto flags = windowFlags();
+    flags.setFlag(Qt::WindowStaysOnTopHint, m_alwaysOnTop);
     setWindowFlags(flags);
-    show();
-
-    // Re-apply platform-specific window properties after changing window flags
-    if (m_alwaysOnTop)
-    {
-        WindowHelper::setupAlwaysOnTopForFullscreen(this);
-    }
+    show(); // showEvent re-applies the native flags on the recreated window
+    saveSettings();
 }
 
 void ClockWidget::changeFontColor()
 {
-    QColor color = QColorDialog::getColor(m_fontColor, this, "Choose Font Color");
-    if (color.isValid())
-    {
-        m_fontColor = color;
-        m_configManager->setFontColor(m_fontColor);
-        updateStyleSheet();
-    }
+    const QColor color = QColorDialog::getColor(m_fontColor, this, QStringLiteral("Choose Font Color"));
+    if (!color.isValid())
+        return;
+    m_fontColor = color;
+    updateStyleSheet();
+    saveSettings();
 }
 
 void ClockWidget::changeBackgroundColor()
 {
-    QColor color = QColorDialog::getColor(m_backgroundColor, this, "Choose Background Color", QColorDialog::ShowAlphaChannel);
-    if (color.isValid())
-    {
-        m_backgroundColor = color;
-        m_configManager->setBackgroundColor(m_backgroundColor);
-        updateStyleSheet();
-    }
+    const QColor color = QColorDialog::getColor(m_backgroundColor, this,
+                                                QStringLiteral("Choose Background Color"),
+                                                QColorDialog::ShowAlphaChannel);
+    if (!color.isValid())
+        return;
+    m_backgroundColor = color;
+    updateStyleSheet();
+    saveSettings();
 }
 
 void ClockWidget::changeFontSize()
 {
-    bool ok;
-    int size = QInputDialog::getInt(this, "Set Font Size", "Font Size:", m_fontSize, 8, 72, 1, &ok);
-    if (ok)
-    {
-        m_fontSize = size;
-        m_configManager->setFontSize(m_fontSize);
-        updateStyleSheet();
-    }
+    bool ok = false;
+    const int size = QInputDialog::getInt(this, QStringLiteral("Set Font Size"),
+                                          QStringLiteral("Font Size:"), m_fontSize, 8, 72, 1, &ok);
+    if (!ok)
+        return;
+    m_fontSize = size;
+    updateStyleSheet();
+    saveSettings();
 }
 
 void ClockWidget::changeTimeZone()
 {
-    const QString localLabel = QString("Local Time");
-
-    QStringList zones;
-    zones << localLabel;
+    QStringList zones{QStringLiteral("Local Time")};
     const QList<QByteArray> ids = QTimeZone::availableTimeZoneIds();
     for (const QByteArray &id : ids)
         zones << QString::fromUtf8(id);
 
-    int current = zones.indexOf(m_timeZoneId.isEmpty() ? localLabel : m_timeZoneId);
-    if (current < 0)
-        current = 0;
-
-    bool ok;
-    QString selected = QInputDialog::getItem(this, "Select Time Zone", "Time Zone:", zones, current, false, &ok);
-    if (ok)
-    {
-        m_timeZoneId = (selected == localLabel) ? QString() : selected;
-        m_configManager->setTimeZoneId(m_timeZoneId);
-        m_configManager->saveSettings();
-        updateTime();
-    }
+    const int current = zones.indexOf(m_timeZoneId.isEmpty() ? zones.first() : m_timeZoneId);
+    bool ok = false;
+    const QString selected = QInputDialog::getItem(this, QStringLiteral("Select Time Zone"),
+                                                   QStringLiteral("Time Zone:"), zones,
+                                                   qMax(0, current), false, &ok);
+    if (!ok)
+        return;
+    m_timeZoneId = (selected == zones.first()) ? QString() : selected;
+    updateTime();
+    saveSettings();
 }
 
 void ClockWidget::resetSettings()
 {
-    int ret = QMessageBox::question(this, "Reset Settings", "Are you sure you want to reset all settings?");
-    if (ret == QMessageBox::Yes)
-    {
-        m_configManager->resetToDefaults();
-        loadSettings();
-        updateStyleSheet();
-        // Reset to default size
-        resize(m_configManager->windowSize());
-    }
+    const int answer = QMessageBox::question(
+        this, QStringLiteral("Reset Settings"),
+        QStringLiteral("Are you sure you want to reset all settings?"));
+    if (answer != QMessageBox::Yes)
+        return;
+
+    m_configManager->resetToDefaults();
+    applySettings();
+    saveSettings();
 }
 
 void ClockWidget::quitApplication()
@@ -297,85 +230,64 @@ void ClockWidget::quitApplication()
 
 bool ClockWidget::isInResizeArea(const QPoint &pos) const
 {
-    // Check if mouse is in the bottom-right corner resize area
-    QRect resizeArea(rect().bottomRight() - QPoint(m_resizeBorder * 2, m_resizeBorder * 2),
-                     QSize(m_resizeBorder * 2, m_resizeBorder * 2));
-    return resizeArea.contains(pos);
+    constexpr int grip = 10; // 5px border on each side, as before
+    return QRect(rect().bottomRight() - QPoint(grip, grip), QSize(grip, grip)).contains(pos);
 }
 
 void ClockWidget::positionAtBottomRight()
 {
-    // Get primary screen geometry
     QScreen *screen = QApplication::primaryScreen();
     if (!screen)
     {
-        // Fallback to default position if no screen available
         move(100, 100);
         return;
     }
-
-    QRect screenGeometry = screen->availableGeometry();
-    QSize windowSize = m_configManager->windowSize();
-
-    // Calculate position: bottom-right corner with some margin
-    int margin = 20; // 20 pixels margin from screen edges
-    int x = screenGeometry.right() - windowSize.width() - margin;
-    int y = screenGeometry.bottom() - windowSize.height() - margin;
-
-    move(x, y);
+    const QRect area = screen->availableGeometry();
+    constexpr int margin = 20;
+    const QSize size = m_configManager->windowSize();
+    move(area.right() - size.width() - margin, area.bottom() - size.height() - margin);
 }
 
-void ClockWidget::loadSettings()
+void ClockWidget::applySettings()
 {
-    m_configManager = new ConfigManager(this);
-
-    // Load from XML config file
-    if (!m_configManager->loadSettings())
-    {
-        // If loading fails, config manager already has default values
-        qDebug() << "Using default settings";
-    }
-
-    // Apply loaded settings
     m_fontColor = m_configManager->fontColor();
     m_backgroundColor = m_configManager->backgroundColor();
     m_fontSize = m_configManager->fontSize();
     m_alwaysOnTop = m_configManager->alwaysOnTop();
     m_timeZoneId = m_configManager->timeZoneId();
+    m_alwaysOnTopAction->setChecked(m_alwaysOnTop);
 
-    // Restore window position and size
-    QPoint windowPos = m_configManager->windowPosition();
-    if (windowPos.x() == -1 && windowPos.y() == -1)
+    const QPoint saved = m_configManager->windowPosition();
+    if (saved == QPoint(-1, -1))
     {
-        // First time: position at bottom-right corner
         positionAtBottomRight();
     }
     else
     {
-        move(windowPos);
+        // A monitor may have been removed or the resolution changed since the
+        // last run; never leave the window somewhere the user cannot reach.
+        bool reachable = false;
+        const QRect windowRect(saved, m_configManager->windowSize());
+        const QList<QScreen *> screens = QApplication::screens();
+        for (QScreen *screen : screens)
+        {
+            if (screen->availableGeometry().intersects(windowRect))
+            {
+                reachable = true;
+                break;
+            }
+        }
+        if (reachable)
+            move(saved);
+        else
+            positionAtBottomRight();
     }
     resize(m_configManager->windowSize());
-
-    // Update always on top checkbox in menu
-    QList<QAction *> actions = m_contextMenu->actions();
-    for (QAction *action : actions)
-    {
-        if (action->text() == QString("Always on Top"))
-        {
-            action->setChecked(m_alwaysOnTop);
-            break;
-        }
-    }
-
     updateStyleSheet();
 }
 
 void ClockWidget::saveSettings()
 {
-    if (!m_configManager)
-        return;
-
-    // Update config manager with current values
     m_configManager->setFontColor(m_fontColor);
     m_configManager->setBackgroundColor(m_backgroundColor);
     m_configManager->setFontSize(m_fontSize);
@@ -383,29 +295,16 @@ void ClockWidget::saveSettings()
     m_configManager->setTimeZoneId(m_timeZoneId);
     m_configManager->setWindowPosition(pos());
     m_configManager->setWindowSize(size());
-
-    // Save to XML file
     if (!m_configManager->saveSettings())
-    {
-        qDebug() << "Failed to save settings to config.xml";
-    }
+        qWarning() << "Failed to save settings";
 }
 
 void ClockWidget::updateStyleSheet()
 {
-    QString styleSheet = QString(
-                             "QLabel { "
-                             "color: %1; "
-                             "font-size: %2pt; "
-                             "font-weight: bold; "
-                             "background-color: %3; "
-                             "border-radius: 10px; "
-                             "padding: 5px; "
-                             "}")
-                             .arg(m_fontColor.name(),
-                                  QString::number(m_fontSize),
-                                  m_backgroundColor.name(QColor::HexArgb));
-
-    m_timeLabel->setStyleSheet(styleSheet);
-    setStyleSheet(QString("background-color: transparent;"));
+    const QString style = QStringLiteral(
+        "QLabel { color: %1; font-size: %2pt; font-weight: bold; "
+        "background-color: %3; border-radius: 10px; padding: 5px; }");
+    m_timeLabel->setStyleSheet(style.arg(m_fontColor.name(),
+                                         QString::number(m_fontSize),
+                                         m_backgroundColor.name(QColor::HexArgb)));
 }

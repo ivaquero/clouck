@@ -2,145 +2,42 @@
 
 #ifdef Q_OS_LINUX
 
-#include <QtWidgets/QWidget>
-#include <QtGui/QGuiApplication>
-#include <X11/Xlib.h>
+#include <QGuiApplication>
 #include <X11/Xatom.h>
-#include <X11/extensions/Xfixes.h>
+#include <X11/Xlib.h>
 
-// X11 type definitions for compatibility
-typedef XserverRegion Region;
-
-// X11 shape constants
-#define ShapeInput 2
-#define ShapeBounding 0
-
-// Qt 6.x compatibility - use only public Qt interfaces
 void WindowHelperLinux::setupAlwaysOnTopForFullscreen(QWidget *widget)
 {
     if (!widget)
         return;
 
-    // Get X11 display from Qt platform interface
-    QNativeInterface::QX11Application *x11App = qApp->nativeInterface<QNativeInterface::QX11Application>();
-    if (!x11App)
+    // Wayland has no X11 display; Qt's own window flags still apply there.
+    auto *x11App = qApp->nativeInterface<QNativeInterface::QX11Application>();
+    if (!x11App || !x11App->display())
         return;
 
     Display *display = x11App->display();
-    if (!display)
-        return;
-
-    WId windowId = widget->winId();
+    const WId windowId = widget->winId();
     if (!windowId)
         return;
 
-    // Set window type to utility (similar to macOS panel)
-    Atom windowType = XInternAtom(display, "_NET_WM_WINDOW_TYPE", False);
-    Atom windowTypeUtility = XInternAtom(display, "_NET_WM_WINDOW_TYPE_UTILITY", False);
+    const Atom windowType = XInternAtom(display, "_NET_WM_WINDOW_TYPE", False);
+    const Atom utility = XInternAtom(display, "_NET_WM_WINDOW_TYPE_UTILITY", False);
     XChangeProperty(display, windowId, windowType, XA_ATOM, 32, PropModeReplace,
-                    (unsigned char *)&windowTypeUtility, 1);
+                    reinterpret_cast<const unsigned char *>(&utility), 1);
 
-    // Set window state to above (always on top)
-    Atom wmState = XInternAtom(display, "_NET_WM_STATE", False);
-    Atom wmStateAbove = XInternAtom(display, "_NET_WM_STATE_ABOVE", False);
+    // One write instead of three: the old code replaced _NET_WM_STATE with
+    // ABOVE, then appended STICKY and the two skip flags in separate calls.
+    const Atom wmState = XInternAtom(display, "_NET_WM_STATE", False);
+    const Atom states[] = {
+        XInternAtom(display, "_NET_WM_STATE_ABOVE", False),
+        XInternAtom(display, "_NET_WM_STATE_STICKY", False),
+        XInternAtom(display, "_NET_WM_STATE_SKIP_TASKBAR", False),
+        XInternAtom(display, "_NET_WM_STATE_SKIP_PAGER", False)
+    };
     XChangeProperty(display, windowId, wmState, XA_ATOM, 32, PropModeReplace,
-                    (unsigned char *)&wmStateAbove, 1);
-
-    // Set window state to sticky (appears on all desktops)
-    Atom wmStateSticky = XInternAtom(display, "_NET_WM_STATE_STICKY", False);
-    XChangeProperty(display, windowId, wmState, XA_ATOM, 32, PropModeAppend,
-                    (unsigned char *)&wmStateSticky, 1);
-
-    // Set window state to skip taskbar and pager
-    Atom wmStateSkipTaskbar = XInternAtom(display, "_NET_WM_STATE_SKIP_TASKBAR", False);
-    Atom wmStateSkipPager = XInternAtom(display, "_NET_WM_STATE_SKIP_PAGER", False);
-    Atom states[] = {wmStateSkipTaskbar, wmStateSkipPager};
-    XChangeProperty(display, windowId, wmState, XA_ATOM, 32, PropModeAppend,
-                    (unsigned char *)states, 2);
-
+                    reinterpret_cast<const unsigned char *>(states), 4);
     XFlush(display);
-}
-
-void WindowHelperLinux::setWindowAlwaysOnTop(QWidget *widget, bool alwaysOnTop)
-{
-    if (!widget)
-        return;
-
-    QNativeInterface::QX11Application *x11App = qApp->nativeInterface<QNativeInterface::QX11Application>();
-    if (!x11App)
-        return;
-
-    Display *display = x11App->display();
-    if (!display)
-        return;
-
-    WId windowId = widget->winId();
-    if (!windowId)
-        return;
-
-    if (alwaysOnTop)
-    {
-        // Set window state to above (always on top)
-        Atom wmState = XInternAtom(display, "_NET_WM_STATE", False);
-        Atom wmStateAbove = XInternAtom(display, "_NET_WM_STATE_ABOVE", False);
-        XChangeProperty(display, windowId, wmState, XA_ATOM, 32, PropModeReplace,
-                        (unsigned char *)&wmStateAbove, 1);
-    }
-    else
-    {
-        // Remove always on top state
-        Atom wmState = XInternAtom(display, "_NET_WM_STATE", False);
-        Atom wmStateAbove = XInternAtom(display, "_NET_WM_STATE_ABOVE", False);
-        XDeleteProperty(display, windowId, wmState);
-    }
-
-    XFlush(display);
-}
-
-void WindowHelperLinux::setWindowClickThrough(QWidget *widget, bool clickThrough)
-{
-    if (!widget)
-        return;
-
-    QNativeInterface::QX11Application *x11App = qApp->nativeInterface<QNativeInterface::QX11Application>();
-    if (!x11App)
-        return;
-
-    Display *display = x11App->display();
-    if (!display)
-        return;
-
-    WId windowId = widget->winId();
-    if (!windowId)
-        return;
-
-    if (clickThrough)
-    {
-        // Enable click-through using X11 shape extension
-        XRectangle rect = {0, 0, 1, 1};
-        Region region = XFixesCreateRegion(display, &rect, 1);
-        XFixesSetWindowShapeRegion(display, windowId, ShapeInput, 0, 0, region);
-        XFixesSetWindowShapeRegion(display, windowId, ShapeBounding, 0, 0, region);
-        XFixesDestroyRegion(display, region);
-    }
-    else
-    {
-        // Disable click-through - restore normal input handling
-        XRectangle rect = {0, 0, 0, 0};
-        Region region = XFixesCreateRegion(display, &rect, 1);
-        XFixesSetWindowShapeRegion(display, windowId, ShapeInput, 0, 0, region);
-        XFixesDestroyRegion(display, region);
-    }
-
-    XFlush(display);
-}
-
-void WindowHelperLinux::setupLinux(QWidget *widget)
-{
-    if (!widget)
-        return;
-
-    setupAlwaysOnTopForFullscreen(widget);
 }
 
 #endif // Q_OS_LINUX

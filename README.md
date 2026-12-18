@@ -41,7 +41,39 @@ When on macOS / Linux, the clock on the menu bar is too small to be noticeable, 
 
 ## Quick Start
 
+### Install
+
+```powershell
+# Skip this line if Scoop is already installed
+irm get.scoop.sh | iex
+
+scoop bucket add extras-cn https://github.com/Scoopforge/Extras-Plus
+scoop install clouck
+```
+
 ### Build and Run
+
+#### Windows: install the toolchain with Scoop
+
+Scoop can install MSYS2 and every build dependency. Run this in PowerShell:
+
+```powershell
+scoop bucket add extras
+scoop install msys2
+```
+
+Open **UCRT64** from the Start menu (or run `ucrt64`) and install the packages:
+
+```bash
+pacman -Syu
+pacman -S mingw-w64-ucrt-x86_64-toolchain \
+          mingw-w64-ucrt-x86_64-cmake \
+          mingw-w64-ucrt-x86_64-ninja \
+          mingw-w64-ucrt-x86_64-qt6-base
+```
+
+Run `./build.sh` from that same UCRT64 shell; it produces `build/windows/Clouck.exe`.
+Using a different shell can hide the Qt CMake package from the compiler.
 
 #### Quick Build (Recommended)
 
@@ -96,16 +128,19 @@ Visit the [Releases](https://github.com/ivaquero/clouck/releases) page to downlo
 
 ### Configuration
 
-The application now uses XML configuration files instead of QSettings. Configuration is stored in `config.xml` with the following options:
+Settings are stored in `config.xml` under Qt's standard config directory (`%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `~/.config` on Linux), not in the launch directory. This is what allows settings to persist when the app is started from Finder, Explorer or a desktop shortcut. The `config.xml` in this repository is a reference template and is not read at runtime.
+
+Options:
 
 - **FontColor**: Font color in hex format
 - **BackgroundColor**: Background color with alpha transparency
-- **FontSize**: Font size in points (8-72)
+- **FontSize**: Font size in points, clamped to 8-72
 - **AlwaysOnTop**: Window always stays on top
 - **WindowPosition**: Window position coordinates
+- **WindowSize**: Window size in pixels, minimum 100x50
 - **TimeZone**: IANA timezone id (e.g. `America/New_York`); empty means system local time
 
-The configuration file is automatically created when you first run the application and make changes to settings.
+The file is created on the first settings change. Invalid or missing values fall back to defaults.
 
 ### Usage
 
@@ -150,6 +185,8 @@ clouck/
 - Qt6 (Core, Gui, Widgets)
 - C++20 compatible compiler
 - CMake 3.16+
+
+On Windows, the Scoop + MSYS2 UCRT64 steps above provide all three.
 
 ## License
 

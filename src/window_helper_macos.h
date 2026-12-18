@@ -3,10 +3,6 @@
 
 class QWidget;
 
-#ifdef __OBJC__
-@class NSWindow;
-#endif
-
 class MacOSWindowHelper
 {
 public:

@@ -4,33 +4,24 @@
 #ifdef Q_OS_MAC
 
 #import <AppKit/AppKit.h>
-#import <CoreGraphics/CGWindowLevel.h>
 
 void MacOSWindowHelper::setupAlwaysOnTopForFullscreen(QWidget *widget)
 {
-    if (!widget) return;
+    if (!widget)
+        return;
 
-    // Get the native NSView and NSWindow
-    NSView *nativeView = (NSView *)widget->winId();
-    NSWindow *nativeWindow = [nativeView window];
+    NSView *view = reinterpret_cast<NSView *>(widget->winId());
+    NSWindow *window = [view window];
+    if (!window)
+        return;
 
-    if (nativeWindow) {
-        // Set window level to be above everything, including fullscreen apps
-        [nativeWindow setLevel:NSScreenSaverWindowLevel - 1];
-
-        // Allow window to appear on all spaces (including fullscreen spaces)
-        [nativeWindow setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces |
-                                        NSWindowCollectionBehaviorFullScreenAuxiliary |
-                                        NSWindowCollectionBehaviorStationary];
-
-        // Make it a floating panel that won't steal focus
-        [nativeWindow setHidesOnDeactivate:NO];
-        // Note: setFloatingPanel is deprecated, but we keep it for compatibility
-        // The key is setting the proper window level and collection behavior
-
-        // Ensure it stays above dock and menu bar
-        [nativeWindow setLevel:CGWindowLevelForKey(kCGFloatingWindowLevelKey)];
-    }
+    // A very high level is required to stay above fullscreen apps. A second
+    // setLevel with kCGFloatingWindowLevelKey used to undo this.
+    [window setLevel:NSScreenSaverWindowLevel - 1];
+    [window setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces |
+                                  NSWindowCollectionBehaviorFullScreenAuxiliary |
+                                  NSWindowCollectionBehaviorStationary];
+    [window setHidesOnDeactivate:NO];
 }
 
 #endif // Q_OS_MAC

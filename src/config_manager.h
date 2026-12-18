@@ -6,8 +6,6 @@
 #include <QPoint>
 #include <QSize>
 #include <QString>
-#include <QXmlStreamReader>
-#include <QXmlStreamWriter>
 
 class ConfigManager : public QObject
 {
@@ -16,13 +14,9 @@ class ConfigManager : public QObject
 public:
     explicit ConfigManager(QObject *parent = nullptr);
 
-    // Load settings from XML file
     bool loadSettings(const QString &filename = "config.xml");
-
-    // Save settings to XML file
     bool saveSettings(const QString &filename = "config.xml");
 
-    // Getters
     QColor fontColor() const { return m_fontColor; }
     QColor backgroundColor() const { return m_backgroundColor; }
     int fontSize() const { return m_fontSize; }
@@ -31,7 +25,6 @@ public:
     QSize windowSize() const { return m_windowSize; }
     QString timeZoneId() const { return m_timeZoneId; }
 
-    // Setters
     void setFontColor(const QColor &color) { m_fontColor = color; }
     void setBackgroundColor(const QColor &color) { m_backgroundColor = color; }
     void setFontSize(int size) { m_fontSize = size; }
@@ -40,24 +33,18 @@ public:
     void setWindowSize(const QSize &size) { m_windowSize = size; }
     void setTimeZoneId(const QString &id) { m_timeZoneId = id; }
 
-    // Reset to default values
     void resetToDefaults();
 
-    // Check if config file exists
-    bool configExists(const QString &filename = "config.xml") const;
-
 private:
-    // Default values
     void setDefaultValues();
 
-    // Settings data
     QColor m_fontColor;
     QColor m_backgroundColor;
     int m_fontSize;
     bool m_alwaysOnTop;
     QPoint m_windowPosition;
     QSize m_windowSize;
-    QString m_timeZoneId; // Empty = system local time; otherwise IANA timezone id
+    QString m_timeZoneId;
 };
 
 #endif // CONFIG_MANAGER_H

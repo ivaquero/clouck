@@ -40,7 +40,44 @@
 
 ## 快速开始
 
+### 安装
+
+Windows 用户可通过 Scoop 安装。在 PowerShell 中执行：
+
+```powershell
+# 已安装 Scoop 可跳过此行
+irm get.scoop.sh | iex
+
+scoop bucket add extras-plus https://github.com/Scoopforge/Extras-Plus
+scoop install clouck
+```
+
 ### 构建与运行
+
+#### Windows：用 Scoop 安装构建环境
+
+Scoop 可以一次装好 MSYS2 和全部构建依赖。在 PowerShell 中执行：
+
+```powershell
+# 已安装 Scoop 可跳过此行
+irm get.scoop.sh | iex
+
+scoop bucket add extras-cn https://github.com/Scoopforge/Extras-CN
+scoop install msys2-cn
+```
+
+从开始菜单打开 **UCRT64**（或执行 `ucrt64`），安装构建包：
+
+```bash
+pacman -Syu
+pacman -S mingw-w64-ucrt-x86_64-toolchain \
+          mingw-w64-ucrt-x86_64-cmake \
+          mingw-w64-ucrt-x86_64-ninja \
+          mingw-w64-ucrt-x86_64-qt6-base
+```
+
+在同一 UCRT64 终端中运行 `./build.sh`，产物为 `build/windows/Clouck.exe`。
+换用其他终端可能导致编译器找不到 Qt 的 CMake 包。
 
 #### 一键构建（推荐）
 
@@ -95,16 +132,19 @@ cmake --build build/<平台> --config Release
 
 ## 配置
 
-应用使用 XML 配置文件（而非 QSettings）。配置存储在 `config.xml`，包含以下选项：
+设置保存在 Qt 标准配置目录下的 `config.xml`（Windows 为 `%APPDATA%`，macOS 为 `~/Library/Application Support`，Linux 为 `~/.config`），而不是启动目录。这样从 Finder、资源管理器或桌面快捷方式启动时设置也能保留。仓库中的 `config.xml` 仅为参考模板，运行时不读取。
+
+选项：
 
 - **FontColor**：十六进制格式的字体颜色
 - **BackgroundColor**：带 alpha 透明度的背景颜色
-- **FontSize**：字体大小（磅，8-72）
+- **FontSize**：字体大小（磅，限制在 8-72）
 - **AlwaysOnTop**：窗口是否总在最前
 - **WindowPosition**：窗口位置坐标
+- **WindowSize**：窗口尺寸（像素，最小 100x50）
 - **TimeZone**：IANA 时区标识（如 `America/New_York`）；留空表示跟随系统本地时间
 
-首次运行应用并修改设置时会自动创建该配置文件。
+首次修改设置时会创建该文件；无效或缺失的值会回退到默认值。
 
 ## 使用方法
 
@@ -158,6 +198,8 @@ clouck/
 - Qt6（Core、Gui、Widgets）
 - 支持 C++20 的编译器
 - CMake 3.16+
+
+Windows 用户按上文的 Scoop + MSYS2 UCRT64 步骤可一次装齐。
 
 ## 许可
 

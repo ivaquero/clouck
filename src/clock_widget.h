@@ -2,14 +2,18 @@
 #define CLOCK_WIDGET_H
 
 #include <QWidget>
-#include <QLabel>
-#include <QTimer>
-#include <QMouseEvent>
-#include <QMenu>
-#include <QAction>
 #include <QColor>
+#include <QPoint>
+#include <QSize>
 #include <QString>
 
+class QAction;
+class QContextMenuEvent;
+class QLabel;
+class QMenu;
+class QMouseEvent;
+class QShowEvent;
+class QTimer;
 class ConfigManager;
 
 class ClockWidget : public QWidget
@@ -18,13 +22,13 @@ class ClockWidget : public QWidget
 
 public:
     explicit ClockWidget(QWidget *parent = nullptr);
-    ~ClockWidget();
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private slots:
     void updateTime();
@@ -39,39 +43,29 @@ private slots:
 private:
     void setupUI();
     void createMenu();
-    void loadSettings();
+    void applySettings();
     void saveSettings();
     void updateStyleSheet();
-
-    QLabel *m_timeLabel;
-    QTimer *m_timer;
-    QMenu *m_contextMenu;
-
-    // Drag related
-    QPoint m_dragPosition;
-    bool m_dragging;
-
-    // Resize related
-    bool m_resizing;
-    QPoint m_resizeStartPos;
-    QSize m_resizeStartSize;
-    int m_resizeBorder;
-
-    // Settings
-    ConfigManager *m_configManager;
-    QColor m_fontColor;
-    QColor m_backgroundColor;
-    int m_fontSize;
-    bool m_alwaysOnTop;
-    QString m_timeZoneId; // Empty = system local time
-
-    // Helper methods
     bool isInResizeArea(const QPoint &pos) const;
     void positionAtBottomRight();
 
-#ifdef Q_OS_MAC
-    void setupMacOSWindowProperties();
-#endif
+    QLabel *m_timeLabel = nullptr;
+    QTimer *m_timer = nullptr;
+    QMenu *m_contextMenu = nullptr;
+    QAction *m_alwaysOnTopAction = nullptr;
+    ConfigManager *m_configManager = nullptr;
+
+    QPoint m_dragPosition;
+    bool m_dragging = false;
+    bool m_resizing = false;
+    QPoint m_resizeStartPos;
+    QSize m_resizeStartSize;
+
+    QColor m_fontColor;
+    QColor m_backgroundColor;
+    int m_fontSize = 24;
+    bool m_alwaysOnTop = true;
+    QString m_timeZoneId; // empty = system local time
 };
 
 #endif // CLOCK_WIDGET_H
