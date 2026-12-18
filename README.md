@@ -80,8 +80,8 @@ This project uses GitHub Actions for automated building and releasing:
 Visit the [Releases](https://github.com/ivaquero/clouck/releases) page to download pre-built binaries for:
 
 - **macOS**: DMG installer with native app bundle
-- **Windows**: ZIP package with all dependencies
-- **Linux**: TAR.GZ package with shared libraries
+- **Windows**: ZIP package with runtime dependencies (modules pruned)
+- **Linux**: TAR.ZSTD package with shared libraries
 
 ### Creating a Release
 

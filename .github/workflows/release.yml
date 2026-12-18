@@ -38,23 +38,32 @@ jobs:
 
       - name: Locate App Bundle
         run: |
-          # CMake with Ninja/single-config outputs the bundle directly under build/
-          if [ -d "build/Clouck.app" ]; then
-            cp -r build/Clouck.app ./
+          # Bundle location depends on generator (Ninja: build/, Makefiles: build/src/)
+          APP=$(find build -name Clouck.app -type d -maxdepth 3 | head -1)
+          if [ -n "$APP" ]; then
+            echo "Found bundle: $APP"
+            rm -rf Clouck.app
+            cp -r "$APP" ./
           else
-            echo "ERROR: build/Clouck.app not found!"
-            ls -la build/
+            echo "ERROR: Clouck.app not found!"
+            ls -laR build/
             exit 1
           fi
 
       - name: Deploy Qt Dependencies
         run: |
-          if [ -d "Clouck.app" ]; then
-            macdeployqt Clouck.app -dmg || hdiutil create -volname "Clouck" -srcfolder Clouck.app -ov -format UDZO Clouck.dmg
-          else
-            echo "ERROR: Clouck.app not found!"
-            exit 1
-          fi
+          if [ ! -d "Clouck.app" ]; then echo "ERROR: Clouck.app not found!"; exit 1; fi
+          macdeployqt Clouck.app -verbose=1 || true
+          # 剔除本应用用不到的模块(时钟不联网、不加载外部图片)
+          # 注意: 删除后需一次真机冒烟测试确认无运行时缺库
+          rm -rf Clouck.app/Contents/Frameworks/QtNetwork.framework
+          rm -rf Clouck.app/Contents/PlugIns/imageformats
+          rm -rf Clouck.app/Contents/PlugIns/iconengines
+          rm -rf Clouck.app/Contents/Translations
+          # 剥离 framework 调试符号
+          find Clouck.app/Contents -type f \( -name "*.dylib" -o -perm -u+x \) -exec strip -x {} \; 2>/dev/null || true
+          rm -f Clouck.dmg
+          hdiutil create -volname "Clouck" -srcfolder Clouck.app -ov -format UDZO Clouck.dmg
 
       - name: Upload macOS Artifact
         uses: actions/upload-artifact@v7
@@ -81,14 +90,26 @@ jobs:
       - name: Create Windows Distribution
         shell: pwsh
         run: |
-          # Check what was actually built
-          Get-ChildItem -Path "build" -Recurse -Name
+          $exe = Get-ChildItem -Path build -Recurse -Filter Clouck.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error "ERROR: Clouck.exe not found!"; exit 1 }
 
-          New-Item -ItemType Directory -Path Clouck-win -Force
-          Copy-Item "build/Release/Clouck.exe" -Destination "Clouck-win/" -ErrorAction SilentlyContinue
-          Copy-Item "build/Release/*.dll" -Destination "Clouck-win/" -ErrorAction SilentlyContinue
-          windeployqt --release Clouck-win/Clouck.exe
-          Compress-Archive -Path Clouck-win -DestinationPath Clouck-win.zip
+          New-Item -ItemType Directory -Path Clouck-win -Force | Out-Null
+          Copy-Item $exe.FullName -Destination "Clouck-win/"
+          windeployqt --release --no-translations --no-opengl-sw --no-compiler-runtime --no-system-d3d-compiler Clouck-win/Clouck.exe
+
+          # 剔除本应用用不到的模块(不联网、不加载外部图片)
+          # 注意: 删除后需一次真机冒烟测试确认无运行时缺库
+          Remove-Item "Clouck-win/Qt6Network.dll" -ErrorAction SilentlyContinue
+          'tls','networkinformation','imageformats','iconengines' | ForEach-Object {
+            Remove-Item -Recurse -Force "Clouck-win/$_" -ErrorAction SilentlyContinue
+          }
+
+          # 用 7-Zip 的 deflate 最高压缩(兼容双击); 若可切 -t7z 还能再小 ~20%
+          if (Get-Command 7z -ErrorAction SilentlyContinue) {
+            7z a -tzip -mx=9 -mfb=256 Clouck-win.zip ".\Clouck-win" | Out-Null
+          } else {
+            Compress-Archive -Path Clouck-win -DestinationPath Clouck-win.zip
+          }
 
       - name: Upload Windows Artifact
         uses: actions/upload-artifact@v7
@@ -104,7 +125,7 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake libx11-dev libxfixes-dev
+          sudo apt-get install -y build-essential cmake libx11-dev libxfixes-dev patchelf zstd
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -121,32 +142,46 @@ jobs:
 
       - name: Create Linux Distribution
         run: |
-          # Check what was actually built
-          echo "Contents of build directory:"
-          ls -la build/
+          EXE=$(find build -name Clouck -type f -executable | head -1)
+          if [ -z "$EXE" ]; then echo "ERROR: no Clouck executable found"; ls -laR build; exit 1; fi
 
-          # Look for the executable
-          EXECUTABLE=$(find build/ -name "Clouck" -type f -executable | head -1)
-          if [ -n "$EXECUTABLE" ]; then
-            echo "Found executable: $EXECUTABLE"
-            mkdir -p Clouck-linux
-            cp "$EXECUTABLE" Clouck-linux/
-          else
-            echo "ERROR: No Clouck executable found!"
-            exit 1
-          fi
+          OUT=Clouck-linux
+          rm -rf "$OUT"; mkdir -p "$OUT/platforms"
+          cp "$EXE" "$OUT/Clouck"
 
-          # Copy any Qt libraries
-          find build/ -name "*.so*" -exec cp {} Clouck-linux/ \; 2>/dev/null || true
+          # XCB 平台插件(运行窗口必需), 并指向自身目录
+          PLUGDIR=$(qmake -query QT_INSTALL_PLUGINS)
+          cp -L "$PLUGDIR/platforms/libqxcb.so" "$OUT/platforms/" 2>/dev/null || \
+            cp -L "$PLUGDIR/platforms"/*.so "$OUT/platforms/" 2>/dev/null || true
+          printf '[Paths]\nPlugins = .\n' > "$OUT/qt.conf"
 
-          # Create tar.gz for distribution
-          tar -czf Clouck-linux.tar.gz Clouck-linux/
+          # 白名单: 只收集 Qt 及第三方库; 系统库(libc/xcb/GL)留给用户系统
+          collect() {
+            ldd "$1" 2>/dev/null | awk '/=> \//{print $3}' \
+              | grep -Ei 'Qt6|libicu|libharfbuzz|libpng|libfreetype|double-conversion|libpcre2|libmd4c|libzstd'
+          }
+          { collect "$OUT/Clouck"; collect "$OUT/platforms/libqxcb.so"; } | sort -u | while read -r lib; do cp -L "$lib" "$OUT/"; done
+          for l in "$OUT"/*.so*; do collect "$l"; done | sort -u | while read -r lib; do b=$(basename "$lib"); [ -e "$OUT/$b" ] || cp -L "$lib" "$OUT/"; done
+
+          # 剔除网络模块(本应用不联网)
+          rm -f "$OUT"/libQt6Network.so* 2>/dev/null || true
+
+          # 剥离调试符号
+          strip -s "$OUT/Clouck" "$OUT"/*.so* "$OUT"/platforms/*.so* 2>/dev/null || true
+
+          # 设 rpath 让运行时在自身/父目录找 .so
+          patchelf --set-rpath '$ORIGIN:$ORIGIN/..' "$OUT/Clouck"
+          for p in "$OUT"/platforms/*.so; do patchelf --set-rpath '$ORIGIN:$ORIGIN/..' "$p" 2>/dev/null || true; done
+
+          # zstd-19 压缩(比 tar.gz 更小且解压更快)
+          tar -cf - "$OUT" | zstd -19 -T0 -o Clouck-linux.tar.zst
+          ls -la Clouck-linux.tar.zst
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v7
         with:
           name: Clouck-linux
-          path: Clouck-linux.tar.gz
+          path: Clouck-linux.tar.zst
 
   generate-changelog:
     needs: [build-macos, build-windows, build-linux]
@@ -186,7 +221,7 @@ jobs:
           echo "## Downloads" >> $GITHUB_OUTPUT
           echo "- **macOS**: Clouck.dmg" >> $GITHUB_OUTPUT
           echo "- **Windows**: Clouck-win.zip" >> $GITHUB_OUTPUT
-          echo "- **Linux**: Clouck-linux.tar.gz" >> $GITHUB_OUTPUT
+          echo "- **Linux**: Clouck-linux.tar.zst" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
 
   create-release:
@@ -219,7 +254,7 @@ jobs:
           files: |
             artifacts/Clouck-macos/Clouck.dmg
             artifacts/Clouck-win/Clouck-win.zip
-            artifacts/Clouck-linux/Clouck-linux.tar.gz
+            artifacts/Clouck-linux/Clouck-linux.tar.zst
           draft: false
           prerelease: false
           generate_release_notes: true

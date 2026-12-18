@@ -8,6 +8,7 @@ on:
       - "**.h"
       - "**.pro"
       - "CMakeLists.txt"
+      - "src/CMakeLists.txt"
       - ".github/workflows/ci.yml"
   pull_request:
     branches: [main, master]
@@ -16,6 +17,7 @@ on:
       - "**.h"
       - "**.pro"
       - "CMakeLists.txt"
+      - "src/CMakeLists.txt"
       - ".github/workflows/ci.yml"
 
 jobs:
@@ -51,4 +53,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Clouck-${{ runner.os }}-cmake
-          path: build/Clouck*
+          path: |
+            build/Clouck*
+            build/src/Clouck*
