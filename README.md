@@ -16,10 +16,10 @@ When on macOS / Linux, the clock on the menu bar is too small to be noticeable, 
 
 ## ✨ Features
 
-- [ ] **Cross Platform**
+- [x] **Cross Platform**
   - [x] MacOS
   - [x] Windows
-  - [ ] Linux
+  - [x] Linux
 - [x] **Main Window**
   - [x] Always On Top
   - [x] Frameless
@@ -29,15 +29,15 @@ When on macOS / Linux, the clock on the menu bar is too small to be noticeable, 
 - [x] **Style**
   - [x] Right Click Menu
   - [x] Set Background Color
-  - [ ] Transparent Background
+  - [x] Transparent Background
   - [x] Set Font Color
   - [x] Set FontSize
 - [x] **Tweakable** (XML)
   - [x] Read Settings
   - [x] Write Settings
   - [x] Reset Settings
-- [ ] **Time Zone**
-  - [ ] Select Time Zone
+- [x] **Time Zone**
+  - [x] Select Time Zone
 
 ## Quick Start
 
@@ -103,6 +103,7 @@ The application now uses XML configuration files instead of QSettings. Configura
 - **FontSize**: Font size in points (8-72)
 - **AlwaysOnTop**: Window always stays on top
 - **WindowPosition**: Window position coordinates
+- **TimeZone**: IANA timezone id (e.g. `America/New_York`); empty means system local time
 
 The configuration file is automatically created when you first run the application and make changes to settings.
 
@@ -111,6 +112,8 @@ The configuration file is automatically created when you first run the applicati
 - **Move**: Left-click and drag
 - **Menu**: Right-click for context menu
 - **Customize**: Change colors, font size, always-on-top behavior
+- **Transparent Background**: In "Set Background Color", adjust the alpha channel
+- **Time Zone**: "Select Time Zone" lists all IANA zones plus a "Local Time" option
 - **Configuration**: Settings are saved to `config.xml` and persist between sessions
 
 ### Project Structure
@@ -139,15 +142,14 @@ clouck/
 
 ### Next Steps
 
-- Time zone selection
 - Alarm functionality
 - Enhanced UI/UX
 
 ## Requirements
 
-- Qt6 (Core, Widgets)
-- C++17 compatible compiler
-- CMake 3.16+ (optional, for CMake build)
+- Qt6 (Core, Gui, Widgets)
+- C++20 compatible compiler
+- CMake 3.16+
 
 ## License
 

@@ -1,37 +1,48 @@
 # Clouck 浮动时钟
 
-## 功能特性
+![CI Build](https://github.com/ivaquero/clouck/workflows/CI%20Build/badge.svg)
+![Release](https://github.com/ivaquero/clouck/workflows/Build%20and%20Release%20Clouck/badge.svg)
+![code size](https://img.shields.io/github/languages/code-size/ivaquero/clouck.svg)
+![repo size](https://img.shields.io/github/repo-size/ivaquero/clouck.svg)
 
-✅ **已实现的功能：**
+本项目基于 Qt6 构建一个跨平台的浮动时钟。
 
-- **无边框窗口** - 简洁的浮动时钟界面
-- **拖拽移动** - 鼠标左键拖拽移动窗口位置
-- **右键菜单** - 丰富的自定义选项
-- **总在最前** - 始终显示在其他窗口之上
-- **透明背景** - 支持半透明背景效果
-- **自定义样式** - 可调整字体颜色、背景颜色、字体大小
-- **设置持久化** - 自动保存和恢复用户设置
-- **跨平台支持** - 基于Qt6，支持 macOS/Linux/Windows
+## 灵感
 
-## 使用方法
+全屏写代码时常常忘记时间。macOS / Linux 菜单栏上的时钟太小、不易察觉，Windows 上的也是如此。
 
-### 基本操作
+![clock](doc/clock.png)
 
-- **移动时钟**：鼠标左键点击并拖拽
-- **显示菜单**：右键点击时钟
-- **退出应用**：右键菜单选择"退出"
+## ✨ 功能特性
 
-### 自定义设置
+- [x] **跨平台**
+  - [x] macOS
+  - [x] Windows
+  - [x] Linux
+- [x] **主窗口**
+  - [x] 总在最前
+  - [x] 无边框
+  - [x] 拖拽移动
+  - [x] 可调整大小
+  - [x] 全屏模式下显示
+- [x] **样式**
+  - [x] 右键菜单
+  - [x] 设置背景颜色
+  - [x] 透明背景
+  - [x] 设置字体颜色
+  - [x] 设置字体大小
+- [x] **可配置**（XML）
+  - [x] 读取设置
+  - [x] 写入设置
+  - [x] 重置设置
+- [x] **时区**
+  - [x] 选择时区
 
-- **字体颜色**：右键菜单 → 设置字体颜色
-- **背景颜色**：右键菜单 → 设置背景颜色
-- **字体大小**：右键菜单 → 设置字体大小
-- **总在最前**：右键菜单 → 勾选/取消"总在最前"
-- **重置设置**：右键菜单 → 重置设置
+## 快速开始
 
-### 构建和运行
+### 构建与运行
 
-#### 快速构建（推荐）：
+#### 一键构建（推荐）
 
 ```bash
 # 一键构建（CMake，输出到 build/<平台>/ 目录）
@@ -43,7 +54,7 @@
 ./build/windows/Clouck.exe                      # Windows
 ```
 
-#### 手动构建：
+#### 手动构建
 
 ```bash
 # 清理旧的构建文件
@@ -53,6 +64,56 @@
 cmake -B build/<平台> -S . -DCMAKE_BUILD_TYPE=Release
 cmake --build build/<平台> --config Release
 ```
+
+## 🚀 GitHub Actions
+
+本项目使用 GitHub Actions 进行自动构建与发布：
+
+### CI/CD 工作流
+
+- **CI Build**：每次推送/PR 在所有平台上验证构建
+- **Release**：为打了标签的版本生成分发包
+
+### 下载预编译二进制
+
+前往 [Releases](https://github.com/ivaquero/clouck/releases) 页面下载各平台的预编译包：
+
+- **macOS**：DMG 安装包，内含原生应用包
+- **Windows**：ZIP 包，含运行时依赖（已裁剪无用模块）
+- **Linux**：TAR.ZSTD 包，含共享库
+
+### 创建发布
+
+1. 打新版本标签：
+
+   ```bash
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+
+2. GitHub Actions 会自动构建并为所有平台创建带二进制附件的发布
+
+## 配置
+
+应用使用 XML 配置文件（而非 QSettings）。配置存储在 `config.xml`，包含以下选项：
+
+- **FontColor**：十六进制格式的字体颜色
+- **BackgroundColor**：带 alpha 透明度的背景颜色
+- **FontSize**：字体大小（磅，8-72）
+- **AlwaysOnTop**：窗口是否总在最前
+- **WindowPosition**：窗口位置坐标
+- **TimeZone**：IANA 时区标识（如 `America/New_York`）；留空表示跟随系统本地时间
+
+首次运行应用并修改设置时会自动创建该配置文件。
+
+## 使用方法
+
+- **移动**：鼠标左键点击并拖拽
+- **菜单**：右键打开上下文菜单
+- **自定义**：调整颜色、字体大小、总在最前
+- **透明背景**：在"设置背景颜色"中调节 alpha 通道
+- **时区**："选择时区"列出所有 IANA 时区及一个"Local Time"选项
+- **配置**：设置保存到 `config.xml`，跨会话保留
 
 ### 项目结构
 
@@ -71,27 +132,33 @@ clouck/
 └── README.md
 ```
 
-## 技术特点
-
-- **Qt6框架**：使用最新的Qt6库
-- **透明窗口**：支持RGBA透明背景
-- **定时器更新**：每秒更新时钟显示
-- **设置管理**：使用QSettings持久化用户偏好
-- **事件处理**：自定义鼠标事件实现拖拽功能
-
-## 开发说明
-
 ### 构建输出管理
 
-- 所有编译生成的文件（.o, moc_*.cpp, Makefile等）都会输出到`build/`目录
-- 可执行文件位于`build/Clouck.app/Contents/MacOS/Clouck`（macOS）或`build/Clouck`（Linux）
-- 使用`./clean.sh`可以快速清理所有构建文件
-- 使用`./build.sh`可以进行完整的一键构建
+- 所有编译输出进入对应平台的 `build/<平台>/` 目录
+- 该目录会生成 `compile_commands.json`，供 clangd / IntelliSense 使用
+- 使用 `./clean.sh` 可移除全部构建目录
+- 使用 `./build.sh` 进行完整的一键构建
 
-### 自定义构建配置
+## 技术特点
 
-构建统一使用 CMake，可在 `CMakeLists.txt` / `src/CMakeLists.txt` 中修改：
+- **Qt6 框架**：使用最新的 Qt6 库（Core / Gui / Widgets）
+- **透明窗口**：支持 RGBA 透明背景
+- **定时器更新**：每秒刷新时钟显示
+- **跨时区显示**：可切换到任意 IANA 时区或跟随系统本地时间
+- **设置管理**：使用 `config.xml`（XML）持久化用户偏好
+- **事件处理**：自定义鼠标事件实现拖拽与缩放
 
-- `project(Clouck VERSION ...)`：应用版本号（同步到 macOS Info.plist）
-- `CMAKE_BUILD_TYPE`：构建类型（Release/Debug）
-- 输出目录：由 `build.sh` 按平台写入 `build/<平台>/`
+## 后续计划
+
+- 闹钟功能
+- UI/UX 增强
+
+## 需求
+
+- Qt6（Core、Gui、Widgets）
+- 支持 C++20 的编译器
+- CMake 3.16+
+
+## 许可
+
+详见 LICENSE 文件。

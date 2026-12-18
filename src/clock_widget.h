@@ -8,6 +8,7 @@
 #include <QMenu>
 #include <QAction>
 #include <QColor>
+#include <QString>
 
 class ConfigManager;
 
@@ -31,6 +32,7 @@ private slots:
     void changeFontColor();
     void changeBackgroundColor();
     void changeFontSize();
+    void changeTimeZone();
     void resetSettings();
     void quitApplication();
 
@@ -61,6 +63,7 @@ private:
     QColor m_backgroundColor;
     int m_fontSize;
     bool m_alwaysOnTop;
+    QString m_timeZoneId; // Empty = system local time
 
     // Helper methods
     bool isInResizeArea(const QPoint &pos) const;

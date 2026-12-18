@@ -77,6 +77,10 @@ bool ConfigManager::loadSettings(const QString &filename)
                 m_windowSize = QSize(width, height);
             }
         }
+        else if (name == "TimeZone")
+        {
+            m_timeZoneId = text;
+        }
         else
         {
             reader.skipCurrentElement();
@@ -134,6 +138,9 @@ bool ConfigManager::saveSettings(const QString &filename)
                           .arg(m_windowSize.height());
     writer.writeTextElement("WindowSize", sizeStr);
 
+    // Time zone (empty = system local time)
+    writer.writeTextElement("TimeZone", m_timeZoneId);
+
     // Close root element
     writer.writeEndElement();
 
@@ -165,4 +172,6 @@ void ConfigManager::setDefaultValues()
     m_windowPosition = QPoint(-1, -1); // Special value indicating "not set yet"
 
     m_windowSize = QSize(200, 80); // Default clock size
+
+    m_timeZoneId = QString(); // Follow system local time
 }

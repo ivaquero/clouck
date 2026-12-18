@@ -29,6 +29,7 @@ public:
     bool alwaysOnTop() const { return m_alwaysOnTop; }
     QPoint windowPosition() const { return m_windowPosition; }
     QSize windowSize() const { return m_windowSize; }
+    QString timeZoneId() const { return m_timeZoneId; }
 
     // Setters
     void setFontColor(const QColor &color) { m_fontColor = color; }
@@ -37,6 +38,7 @@ public:
     void setAlwaysOnTop(bool onTop) { m_alwaysOnTop = onTop; }
     void setWindowPosition(const QPoint &pos) { m_windowPosition = pos; }
     void setWindowSize(const QSize &size) { m_windowSize = size; }
+    void setTimeZoneId(const QString &id) { m_timeZoneId = id; }
 
     // Reset to default values
     void resetToDefaults();
@@ -55,6 +57,7 @@ private:
     bool m_alwaysOnTop;
     QPoint m_windowPosition;
     QSize m_windowSize;
+    QString m_timeZoneId; // Empty = system local time; otherwise IANA timezone id
 };
 
 #endif // CONFIG_MANAGER_H

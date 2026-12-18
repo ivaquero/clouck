@@ -3,6 +3,8 @@
 #include "window_helper.h"
 #include <QVBoxLayout>
 #include <QTime>
+#include <QDateTime>
+#include <QTimeZone>
 #include <QColorDialog>
 #include <QFontDialog>
 #include <QInputDialog>
@@ -74,6 +76,9 @@ void ClockWidget::createMenu()
     QAction *fontSizeAction = new QAction("Set Font Size", this);
     connect(fontSizeAction, &QAction::triggered, this, &ClockWidget::changeFontSize);
 
+    QAction *timeZoneAction = new QAction("Select Time Zone", this);
+    connect(timeZoneAction, &QAction::triggered, this, &ClockWidget::changeTimeZone);
+
     QAction *resetAction = new QAction("Reset Settings", this);
     connect(resetAction, &QAction::triggered, this, &ClockWidget::resetSettings);
 
@@ -85,6 +90,7 @@ void ClockWidget::createMenu()
     m_contextMenu->addAction(fontColorAction);
     m_contextMenu->addAction(bgColorAction);
     m_contextMenu->addAction(fontSizeAction);
+    m_contextMenu->addAction(timeZoneAction);
     m_contextMenu->addSeparator();
     m_contextMenu->addAction(resetAction);
     m_contextMenu->addAction(quitAction);
@@ -179,8 +185,14 @@ void ClockWidget::contextMenuEvent(QContextMenuEvent *event)
 
 void ClockWidget::updateTime()
 {
-    QString currentTime = QTime::currentTime().toString("HH:mm:ss");
-    m_timeLabel->setText(currentTime);
+    QDateTime dt = QDateTime::currentDateTime();
+    if (!m_timeZoneId.isEmpty())
+    {
+        QTimeZone tz(m_timeZoneId.toUtf8());
+        if (tz.isValid())
+            dt = dt.toTimeZone(tz);
+    }
+    m_timeLabel->setText(dt.time().toString("HH:mm:ss"));
 }
 
 void ClockWidget::toggleAlwaysOnTop()
@@ -219,7 +231,7 @@ void ClockWidget::changeFontColor()
 
 void ClockWidget::changeBackgroundColor()
 {
-    QColor color = QColorDialog::getColor(m_backgroundColor, this, "Choose Background Color");
+    QColor color = QColorDialog::getColor(m_backgroundColor, this, "Choose Background Color", QColorDialog::ShowAlphaChannel);
     if (color.isValid())
     {
         m_backgroundColor = color;
@@ -237,6 +249,31 @@ void ClockWidget::changeFontSize()
         m_fontSize = size;
         m_configManager->setFontSize(m_fontSize);
         updateStyleSheet();
+    }
+}
+
+void ClockWidget::changeTimeZone()
+{
+    const QString localLabel = QString("Local Time");
+
+    QStringList zones;
+    zones << localLabel;
+    const QList<QByteArray> ids = QTimeZone::availableTimeZoneIds();
+    for (const QByteArray &id : ids)
+        zones << QString::fromUtf8(id);
+
+    int current = zones.indexOf(m_timeZoneId.isEmpty() ? localLabel : m_timeZoneId);
+    if (current < 0)
+        current = 0;
+
+    bool ok;
+    QString selected = QInputDialog::getItem(this, "Select Time Zone", "Time Zone:", zones, current, false, &ok);
+    if (ok)
+    {
+        m_timeZoneId = (selected == localLabel) ? QString() : selected;
+        m_configManager->setTimeZoneId(m_timeZoneId);
+        m_configManager->saveSettings();
+        updateTime();
     }
 }
 
@@ -304,6 +341,7 @@ void ClockWidget::loadSettings()
     m_backgroundColor = m_configManager->backgroundColor();
     m_fontSize = m_configManager->fontSize();
     m_alwaysOnTop = m_configManager->alwaysOnTop();
+    m_timeZoneId = m_configManager->timeZoneId();
 
     // Restore window position and size
     QPoint windowPos = m_configManager->windowPosition();
@@ -342,6 +380,7 @@ void ClockWidget::saveSettings()
     m_configManager->setBackgroundColor(m_backgroundColor);
     m_configManager->setFontSize(m_fontSize);
     m_configManager->setAlwaysOnTop(m_alwaysOnTop);
+    m_configManager->setTimeZoneId(m_timeZoneId);
     m_configManager->setWindowPosition(pos());
     m_configManager->setWindowSize(size());
 
