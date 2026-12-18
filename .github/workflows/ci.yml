@@ -58,6 +58,6 @@ jobs:
           path: |
             build/Clouck*
             build/src/Clouck*
-            build/src/Release/Clouck.exe
-            build/src/Debug/Clouck.exe
+            build/Release/Clouck.exe
+            build/Debug/Clouck.exe
           if-no-files-found: warn
