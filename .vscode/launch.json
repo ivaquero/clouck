@@ -2,57 +2,28 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Debug Qt6",
-            "type": "cppdbg",
-            "request": "launch",
-            "targetArchitecture": "arm64",
-            "program": "${fileDirname}/${fileBasenameNoExtension}",
-            "args": [],
-            "stopAtEntry": false,
-            "externalConsole": false,
-            "cwd": "${fileDirname}",
-            "environment": [
-                {
-                    "name": "DYLD_LIBRARY_PATH",
-                    "value": "/opt/homebrew/opt/qt/lib"
-                }
-            ],
-            "MIMode": "lldb",
-            "internalConsoleOptions": "openOnSessionStart"
-        },
-        {
             "name": "Debug Qt6 on Windows",
             "type": "cppdbg",
             "request": "launch",
-            "targetArchitecture": "x86_64",
             "program": "${fileDirname}/${fileBasenameNoExtension}.exe",
             "args": [],
-            "stopAtEntry": false,
-            "externalConsole": false,
             "cwd": "${fileDirname}",
-            "MIMode": "gdb",
-            "miDebuggerPath": "${env:SCOOP}\\apps\\msys2-cn\\current\\ucrt64\\bin\\gdb.exe",
-            "internalConsoleOptions": "openOnSessionStart",
-            "setupCommands": [
+            "environment": [
                 {
-                    "description": "Enable pretty-printing for gdb",
-                    "text": "-enable-pretty-printing",
-                    "ignoreFailures": false
+                    "name": "PATH",
+                    "value": "C:\\Scoop\\apps\\msys2-cn\\current\\ucrt64\\bin;${env:PATH}"
                 }
-            ]
+            ],
+            "preLaunchTask": "Build Qt6 on Windows",
+            "miDebuggerPath": "C:\\Scoop\\apps\\msys2-cn\\current\\ucrt64\\bin\\gdb.exe"
         },
         {
-            "name": "C/C++: clang++ build and debug active file",
+            "name": "Debug Qt6 on MacOS",
             "type": "cppdbg",
             "request": "launch",
             "program": "${fileDirname}/${fileBasenameNoExtension}",
             "args": [],
-            "stopAtEntry": false,
-            "cwd": "${fileDirname}",
-            "environment": [],
-            "externalConsole": false,
-            "MIMode": "lldb",
-            "preLaunchTask": "Build Qt6"
+            "cwd": "${fileDirname}"
         }
     ]
 }
