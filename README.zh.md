@@ -11,7 +11,9 @@
 
 全屏写代码时常常忘记时间。macOS / Linux 菜单栏上的时钟太小、不易察觉，Windows 上的也是如此。
 
-![clock](doc/clock.png)
+![clock](docs/clock.png)
+
+[English README](README.md)
 
 ## ✨ 功能特性
 
